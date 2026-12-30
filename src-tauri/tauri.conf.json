@@ -34,9 +34,9 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["nsis", "msi"],
+    "targets": ["nsis"],
     "createUpdaterArtifacts": true,
-    "icon": []
+    "icon": ["icons/icon.ico"]
   },
   "plugins": {
     "updater": {
