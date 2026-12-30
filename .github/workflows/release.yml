@@ -18,6 +18,20 @@ jobs:
         with:
           node-version: 22
       - uses: dtolnay/rust-toolchain@stable
+      - name: Generate default app icon
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path src-tauri/icons | Out-Null
+          Add-Type -AssemblyName System.Drawing
+          $bmp = New-Object System.Drawing.Bitmap(256, 256)
+          $g = [System.Drawing.Graphics]::FromImage($bmp)
+          $g.Clear([System.Drawing.Color]::FromArgb(7, 7, 9))
+          $g.FillEllipse((New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(56, 189, 248))), 64, 64, 128, 128)
+          $g.Dispose()
+          $png = [System.IO.Path]::GetFullPath("src-tauri/icons/icon.png")
+          $bmp.Save($png, [System.Drawing.Imaging.ImageFormat]::Png)
+          $bmp.Dispose()
+          npx @tauri-apps/cli icon $png
       - run: npm install
       - uses: tauri-apps/tauri-action@v0
         env:
