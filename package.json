@@ -1,7 +1,7 @@
 {
   "name": "win-dynamic-island",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Lightweight Windows Dynamic Island built with Tauri v2 (low RAM, smooth animations, auto game mode)",
   "type": "module",
   "scripts": {
