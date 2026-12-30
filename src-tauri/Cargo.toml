@@ -1,6 +1,6 @@
 [package]
 name = "win-dynamic-island"
-version = "0.2.2"
+version = "0.2.3"
 description = "Lightweight Windows Dynamic Island with Auto Game Mode"
 authors = ["You"]
 edition = "2021"
