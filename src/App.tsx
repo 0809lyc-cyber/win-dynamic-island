@@ -5,6 +5,7 @@ import {
   Check,
   ClipboardList,
   Gamepad2,
+  MoreHorizontal,
   Music2,
   Pause,
   Play,
@@ -15,6 +16,7 @@ import {
   X,
 } from 'lucide-react';
 import {
+  CURRENT_APP_VERSION,
   checkForAppUpdate,
   clearClipboardHistory,
   copyToClipboard,
