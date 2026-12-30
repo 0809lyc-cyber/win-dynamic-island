@@ -70,7 +70,7 @@ body,
 
 .island.expanded {
   width: 388px;
-  height: 196px;
+  height: 216px;
   border-radius: 28px;
   border-color: rgba(255, 255, 255, 0.13);
   box-shadow:
@@ -286,12 +286,62 @@ body,
   text-overflow: ellipsis;
 }
 
+.seek-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.seek-time {
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+  min-width: 30px;
+}
+
+.seek-time.end {
+  text-align: right;
+}
+
+.seek-slider {
+  flex: 1;
+  -webkit-appearance: none;
+  appearance: none;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.18);
+  outline: none;
+  cursor: pointer;
+}
+
+.seek-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+  cursor: pointer;
+  transition: transform 0.12s ease;
+}
+
+.seek-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.2);
+}
+
+.seek-slider:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
 .media-controls {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 14px;
-  margin-top: 12px;
+  margin-top: 10px;
 }
 
 .ctrl-btn {
