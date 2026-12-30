@@ -27,4 +27,4 @@ export interface GameModeStatus {
   active: boolean;
 }
 
-export type IslandTab = 'media' | 'battery' | 'clipboard' | 'settings';
+export type IslandTab = 'media' | 'battery' | 'clipboard' | 'settings' | 'other';
