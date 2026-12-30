@@ -1,0 +1,127 @@
+import { invoke } from '@tauri-apps/api/core';
+import { listen, type UnlistenFn } from '@tauri-apps/api/event';
+import type { BatteryInfo, ClipboardItem, GameModeStatus, MediaInfo } from './types';
+
+const isTauri = () => typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
+
+export async function getBatteryInfo(): Promise<BatteryInfo> {
+  if (!isTauri()) {
+    return { has_battery: true, percentage: 86, is_charging: false, ac_connected: false };
+  }
+  return invoke<BatteryInfo>('get_battery_info');
+}
+
+export async function getMediaInfo(): Promise<MediaInfo> {
+  if (!isTauri()) {
+    return {
+      has_media: true,
+      title: 'Midnight City',
+      artist: 'M83',
+      is_playing: true,
+    };
+  }
+  return invoke<MediaInfo>('get_media_info');
+}
+
+export async function sendMediaControl(action: 'play_pause' | 'next' | 'prev'): Promise<boolean> {
+  if (!isTauri()) return true;
+  return invoke<boolean>('media_control', { action });
+}
+
+export async function getClipboardHistory(): Promise<ClipboardItem[]> {
+  if (!isTauri()) {
+    return [
+      { id: 1, text: 'https://github.com/', timestamp: Date.now() / 1000 - 30 },
+      { id: 2, text: 'npm run tauri build', timestamp: Date.now() / 1000 - 120 },
+    ];
+  }
+  return invoke<ClipboardItem[]>('get_clipboard_history');
+}
+
+export async function copyToClipboard(text: string): Promise<void> {
+  if (!isTauri()) {
+    await navigator.clipboard?.writeText(text);
+    return;
+  }
+  return invoke<void>('copy_to_clipboard', { text });
+}
+
+export async function clearClipboardHistory(): Promise<void> {
+  if (!isTauri()) return;
+  return invoke<void>('clear_clipboard_history');
+}
+
+export async function getGameModeStatus(): Promise<GameModeStatus> {
+  if (!isTauri()) {
+    return {
+      auto_enabled: true,
+      manual_paused: false,
+      fullscreen_detected: false,
+      active: false,
+    };
+  }
+  return invoke<GameModeStatus>('get_game_mode_status');
+}
+
+export async function setAutoGameMode(enabled: boolean): Promise<GameModeStatus> {
+  if (!isTauri()) {
+    return {
+      auto_enabled: enabled,
+      manual_paused: false,
+      fullscreen_detected: false,
+      active: false,
+    };
+  }
+  return invoke<GameModeStatus>('set_auto_game_mode', { enabled });
+}
+
+export async function setManualGameMode(paused: boolean): Promise<GameModeStatus> {
+  if (!isTauri()) {
+    return {
+      auto_enabled: true,
+      manual_paused: paused,
+      fullscreen_detected: false,
+      active: paused,
+    };
+  }
+  return invoke<GameModeStatus>('set_manual_game_mode', { paused });
+}
+
+export async function onGameModeChanged(
+  callback: (status: GameModeStatus) => void
+): Promise<UnlistenFn> {
+  if (!isTauri()) return () => {};
+  return listen<GameModeStatus>('game-mode-changed', (event) => callback(event.payload));
+}
+
+export async function onClipboardUpdated(
+  callback: (item: ClipboardItem) => void
+): Promise<UnlistenFn> {
+  if (!isTauri()) return () => {};
+  return listen<ClipboardItem>('clipboard-updated', (event) => callback(event.payload));
+}
+
+export async function checkForAppUpdate(): Promise<{
+  status: 'up-to-date' | 'updated' | 'error';
+  message: string;
+}> {
+  if (!isTauri()) {
+    return { status: 'up-to-date', message: '目前為預覽模式（非安裝版）' };
+  }
+  try {
+    const { check } = await import('@tauri-apps/plugin-updater');
+    const { relaunch } = await import('@tauri-apps/plugin-process');
+    const update = await check();
+    if (!update) {
+      return { status: 'up-to-date', message: '目前已是最新版本' };
+    }
+    await update.downloadAndInstall();
+    await relaunch();
+    return { status: 'updated', message: `已更新至 v${update.version}` };
+  } catch (err) {
+    return {
+      status: 'error',
+      message: err instanceof Error ? err.message : '檢查更新失敗',
+    };
+  }
+}
