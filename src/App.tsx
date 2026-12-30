@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Battery,
   BatteryCharging,
@@ -26,6 +26,7 @@ import {
   getMediaInfo,
   onClipboardUpdated,
   onGameModeChanged,
+  onSystemWoke,
   seekMedia,
   sendMediaControl,
   setAutoGameMode,
@@ -77,6 +78,7 @@ export function App() {
   const [checkingUpdate, setCheckingUpdate] = useState(false);
   const [updateMsg, setUpdateMsg] = useState('');
   const [updateUrl, setUpdateUrl] = useState('');
+  const inFlightMediaRef = useRef(false);
 
   // Initial load + event listeners
   useEffect(() => {
@@ -87,6 +89,7 @@ export function App() {
 
     let unlistenGame: (() => void) | undefined;
     let unlistenClip: (() => void) | undefined;
+    let unlistenWake: (() => void) | undefined;
 
     void onGameModeChanged((status) => setGameMode(status)).then((fn) => {
       unlistenGame = fn;
@@ -99,10 +102,24 @@ export function App() {
     }).then((fn) => {
       unlistenClip = fn;
     });
+    void onSystemWoke(() => {
+      inFlightMediaRef.current = false;
+      setIsSeeking(false);
+      setExpanded(false);
+      void getBatteryInfo().then(setBattery);
+      void getMediaInfo().then((info) => {
+        setMedia(info);
+        setSeekValue(info.position_secs);
+      });
+      void getGameModeStatus().then(setGameMode);
+    }).then((fn) => {
+      unlistenWake = fn;
+    });
 
     return () => {
       unlistenGame?.();
       unlistenClip?.();
+      unlistenWake?.();
     };
   }, []);
 
@@ -130,12 +147,18 @@ export function App() {
     if (gameMode.active) return;
 
     const mediaTimer = window.setInterval(() => {
-      void getMediaInfo().then((info) => {
-        setMedia(info);
-        if (!isSeeking) {
-          setSeekValue(info.position_secs);
-        }
-      });
+      if (inFlightMediaRef.current) return;
+      inFlightMediaRef.current = true;
+      void getMediaInfo()
+        .then((info) => {
+          setMedia(info);
+          if (!isSeeking) {
+            setSeekValue(info.position_secs);
+          }
+        })
+        .finally(() => {
+          inFlightMediaRef.current = false;
+        });
     }, 1500);
 
     const batteryTimer = window.setInterval(() => {
