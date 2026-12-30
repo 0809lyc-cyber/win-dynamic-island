@@ -73,6 +73,7 @@ export function App() {
   });
   const [checkingUpdate, setCheckingUpdate] = useState(false);
   const [updateMsg, setUpdateMsg] = useState('');
+  const [updateUrl, setUpdateUrl] = useState('');
 
   // Initial load + event listeners
   useEffect(() => {
@@ -226,6 +227,12 @@ export function App() {
                 onClick={() => setActiveTab('settings')}
               >
                 <Gamepad2 size={12} /> 遊戲
+              </button>
+              <button
+                className={`tab-btn ${activeTab === 'other' ? 'active' : ''}`}
+                onClick={() => setActiveTab('other')}
+              >
+                <MoreHorizontal size={12} /> 其他
               </button>
             </div>
             <button
@@ -414,11 +421,16 @@ export function App() {
                     <span className="toggle-knob" />
                   </button>
                 </div>
+              </div>
+            )}
+
+            {activeTab === 'other' && (
+              <div className="settings-list">
                 <div className="setting-row">
                   <div>
                     <div className="setting-title">檢查更新</div>
                     <div className="setting-desc">
-                      {updateMsg || '從 GitHub Releases 自動下載並更新'}
+                      {updateMsg || `目前版本 v${CURRENT_APP_VERSION}（點擊右側檢查）`}
                     </div>
                   </div>
                   <button
@@ -429,14 +441,29 @@ export function App() {
                     onClick={async () => {
                       setCheckingUpdate(true);
                       setUpdateMsg('檢查中…');
+                      setUpdateUrl('');
                       const res = await checkForAppUpdate();
                       setUpdateMsg(res.message);
+                      if (res.downloadUrl) {
+                        setUpdateUrl(res.downloadUrl);
+                      }
                       setCheckingUpdate(false);
                     }}
                   >
                     <RefreshCw size={13} />
                   </button>
                 </div>
+                {updateUrl && (
+                  <a
+                    href={updateUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="clip-item"
+                    style={{ justifyContent: 'center', color: 'var(--accent)', textDecoration: 'none' }}
+                  >
+                    下載最新版本 (.exe)
+                  </a>
+                )}
               </div>
             )}
           </div>
