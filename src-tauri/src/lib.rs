@@ -26,6 +26,8 @@ pub struct MediaInfo {
     pub title: String,
     pub artist: String,
     pub is_playing: bool,
+    pub position_secs: f64,
+    pub duration_secs: f64,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -198,11 +200,29 @@ fn read_windows_media() -> MediaInfo {
             return None;
         }
 
+        let (position_secs, duration_secs) = session
+            .GetTimelineProperties()
+            .ok()
+            .map(|tl| {
+                let pos = tl
+                    .Position()
+                    .map(|t| (t.Duration as f64) / 10_000_000.0)
+                    .unwrap_or(0.0);
+                let end = tl
+                    .EndTime()
+                    .map(|t| (t.Duration as f64) / 10_000_000.0)
+                    .unwrap_or(0.0);
+                (pos.max(0.0), end.max(0.0))
+            })
+            .unwrap_or((0.0, 0.0));
+
         Some(MediaInfo {
             has_media: true,
             title,
             artist,
             is_playing,
+            position_secs,
+            duration_secs,
         })
     })();
 
@@ -211,6 +231,8 @@ fn read_windows_media() -> MediaInfo {
         title: String::new(),
         artist: String::new(),
         is_playing: false,
+        position_secs: 0.0,
+        duration_secs: 0.0,
     })
 }
 
@@ -221,7 +243,35 @@ fn read_windows_media() -> MediaInfo {
         title: String::new(),
         artist: String::new(),
         is_playing: false,
+        position_secs: 0.0,
+        duration_secs: 0.0,
     }
+}
+
+#[cfg(target_os = "windows")]
+fn seek_windows_media(position_secs: f64) -> bool {
+    use windows::Media::Control::GlobalSystemMediaTransportControlsSessionManager;
+
+    let result = (|| -> Option<bool> {
+        let manager = GlobalSystemMediaTransportControlsSessionManager::RequestAsync()
+            .ok()?
+            .get()
+            .ok()?;
+        let session = manager.GetCurrentSession().ok()?;
+        let ticks = (position_secs.max(0.0) * 10_000_000.0) as i64;
+        session
+            .TryChangePlaybackPositionAsync(ticks)
+            .ok()?
+            .get()
+            .ok()
+    })();
+
+    result.unwrap_or(false)
+}
+
+#[cfg(not(target_os = "windows"))]
+fn seek_windows_media(_position_secs: f64) -> bool {
+    false
 }
 
 #[cfg(target_os = "windows")]
@@ -276,6 +326,11 @@ fn get_media_info() -> MediaInfo {
 #[tauri::command]
 fn media_control(action: String) -> bool {
     send_media_key(&action)
+}
+
+#[tauri::command]
+fn seek_media(position_secs: f64) -> bool {
+    seek_windows_media(position_secs)
 }
 
 #[tauri::command]
@@ -531,6 +586,7 @@ pub fn run() {
             get_battery_info,
             get_media_info,
             media_control,
+            seek_media,
             get_clipboard_history,
             copy_to_clipboard,
             clear_clipboard_history,
