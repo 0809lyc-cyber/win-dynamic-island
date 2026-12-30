@@ -10,6 +10,8 @@ export interface MediaInfo {
   title: string;
   artist: string;
   is_playing: boolean;
+  position_secs: number;
+  duration_secs: number;
 }
 
 export interface ClipboardItem {
