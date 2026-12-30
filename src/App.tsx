@@ -29,6 +29,7 @@ import {
   seekMedia,
   sendMediaControl,
   setAutoGameMode,
+  setIslandExpanded,
   setManualGameMode,
 } from './api';
 import type {
@@ -111,6 +112,18 @@ export function App() {
     window.addEventListener('blur', handleBlur);
     return () => window.removeEventListener('blur', handleBlur);
   }, []);
+
+  // Resize native window so collapsed pill never blocks clicks on Chrome tabs around it
+  useEffect(() => {
+    if (expanded) {
+      void setIslandExpanded(true);
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      void setIslandExpanded(false);
+    }, 320);
+    return () => window.clearTimeout(timer);
+  }, [expanded]);
 
   // Lightweight polling that pauses completely while Game Mode is active
   useEffect(() => {
