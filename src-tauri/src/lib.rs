@@ -423,12 +423,39 @@ fn start_background_watchers(app: AppHandle) {
     let manual_gm = Arc::clone(&state.manual_game_mode);
     let fs_detected = Arc::clone(&state.fullscreen_detected);
 
-    // Fullscreen Game Mode watcher (lightweight 2s poll)
+    // Fullscreen Game Mode & Sleep/Wake watcher (lightweight 2s poll)
     let app_fs = app.clone();
     thread::spawn(move || {
         let mut prev_active = false;
+        let mut last_tick_secs = current_unix_secs();
         loop {
             thread::sleep(Duration::from_secs(2));
+            let now_secs = current_unix_secs();
+            let woke_from_sleep = now_secs.saturating_sub(last_tick_secs) > 10;
+            last_tick_secs = now_secs;
+
+            if woke_from_sleep {
+                // Give Windows DWM/display drivers a moment to settle after resume
+                thread::sleep(Duration::from_millis(1500));
+                *fs_detected.lock().unwrap() = false;
+                let auto_enabled = *auto_gm.lock().unwrap();
+                let manual_paused = *manual_gm.lock().unwrap();
+                center_window_top(&app_fs);
+                apply_game_mode_visibility(&app_fs, manual_paused);
+                prev_active = manual_paused;
+                let _ = app_fs.emit("system-woke", ());
+                let _ = app_fs.emit(
+                    "game-mode-changed",
+                    GameModeStatus {
+                        auto_enabled,
+                        manual_paused,
+                        fullscreen_detected: false,
+                        active: manual_paused,
+                    },
+                );
+                continue;
+            }
+
             let is_fs = is_foreground_fullscreen();
             *fs_detected.lock().unwrap() = is_fs;
 
@@ -476,16 +503,17 @@ fn start_background_watchers(app: AppHandle) {
             }
 
             if let Some(cb) = clipboard.as_mut() {
-                if let Ok(text) = cb.get_text() {
-                    let trimmed = text.trim();
-                    if !trimmed.is_empty() && text != last_text {
-                        last_text = text.clone();
-                        let display = if text.chars().count() > 280 {
-                            let truncated: String = text.chars().take(280).collect();
-                            format!("{}…", truncated)
-                        } else {
-                            text
-                        };
+                match cb.get_text() {
+                    Ok(text) => {
+                        let trimmed = text.trim();
+                        if !trimmed.is_empty() && text != last_text {
+                            last_text = text.clone();
+                            let display = if text.chars().count() > 280 {
+                                let truncated: String = text.chars().take(280).collect();
+                                format!("{}…", truncated)
+                            } else {
+                                text
+                            };
 
                         let mut id_guard = next_id.lock().unwrap();
                         let item = ClipboardItem {
@@ -505,6 +533,10 @@ fn start_background_watchers(app: AppHandle) {
                                 let _ = app_clip.emit("clipboard-updated", &item);
                             }
                         }
+                        }
+                    }
+                    Err(_) => {
+                        clipboard = None;
                     }
                 }
             }
