@@ -7,7 +7,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tauri::{
     menu::{CheckMenuItem, Menu, MenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
-    AppHandle, Emitter, Manager, PhysicalPosition, State,
+    AppHandle, Emitter, LogicalSize, Manager, PhysicalPosition, State,
 };
 
 const MAX_CLIPBOARD_ITEMS: usize = 15;
@@ -300,16 +300,30 @@ fn send_media_key(_action: &str) -> bool {
     false
 }
 
-fn center_window_top(app: &AppHandle) {
+fn position_window_top(app: &AppHandle, logical_width: f64, logical_height: f64) {
     if let Some(window) = app.get_webview_window("main") {
+        let _ = window.set_size(LogicalSize::new(logical_width, logical_height));
         if let Ok(Some(monitor)) = window.primary_monitor() {
             let screen_size = monitor.size();
             let scale = monitor.scale_factor();
-            let win_width_px = (440.0 * scale) as i32;
+            let win_width_px = (logical_width * scale) as i32;
             let x = (screen_size.width as i32 - win_width_px) / 2;
-            let y = (4.0 * scale) as i32;
+            let y = 0;
             let _ = window.set_position(PhysicalPosition::new(x.max(0), y));
         }
+    }
+}
+
+fn center_window_top(app: &AppHandle) {
+    position_window_top(app, 224.0, 44.0);
+}
+
+#[tauri::command]
+fn set_island_expanded(expanded: bool, app: AppHandle) {
+    if expanded {
+        position_window_top(&app, 412.0, 236.0);
+    } else {
+        position_window_top(&app, 224.0, 44.0);
     }
 }
 
@@ -587,6 +601,7 @@ pub fn run() {
             get_media_info,
             media_control,
             seek_media,
+            set_island_expanded,
             get_clipboard_history,
             copy_to_clipboard,
             clear_clipboard_history,
