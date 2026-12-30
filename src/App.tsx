@@ -24,6 +24,7 @@ import {
   getMediaInfo,
   onClipboardUpdated,
   onGameModeChanged,
+  seekMedia,
   sendMediaControl,
   setAutoGameMode,
   setManualGameMode,
@@ -35,6 +36,13 @@ import type {
   IslandTab,
   MediaInfo,
 } from './types';
+
+function formatTime(secs: number): string {
+  const s = Math.max(0, Math.floor(secs));
+  const m = Math.floor(s / 60);
+  const r = s % 60;
+  return `${m}:${r.toString().padStart(2, '0')}`;
+}
 
 export function App() {
   const [expanded, setExpanded] = useState(false);
@@ -50,7 +58,11 @@ export function App() {
     title: '',
     artist: '',
     is_playing: false,
+    position_secs: 0,
+    duration_secs: 0,
   });
+  const [isSeeking, setIsSeeking] = useState(false);
+  const [seekValue, setSeekValue] = useState(0);
   const [clips, setClips] = useState<ClipboardItem[]>([]);
   const [copiedId, setCopiedId] = useState<number | null>(null);
   const [gameMode, setGameMode] = useState<GameModeStatus>({
@@ -90,13 +102,25 @@ export function App() {
     };
   }, []);
 
+  // Collapse when clicking outside the app window
+  useEffect(() => {
+    const handleBlur = () => setExpanded(false);
+    window.addEventListener('blur', handleBlur);
+    return () => window.removeEventListener('blur', handleBlur);
+  }, []);
+
   // Lightweight polling that pauses completely while Game Mode is active
   useEffect(() => {
     if (gameMode.active) return;
 
     const mediaTimer = window.setInterval(() => {
-      void getMediaInfo().then(setMedia);
-    }, 2500);
+      void getMediaInfo().then((info) => {
+        setMedia(info);
+        if (!isSeeking) {
+          setSeekValue(info.position_secs);
+        }
+      });
+    }, 1500);
 
     const batteryTimer = window.setInterval(() => {
       void getBatteryInfo().then(setBattery);
@@ -106,7 +130,7 @@ export function App() {
       window.clearInterval(mediaTimer);
       window.clearInterval(batteryTimer);
     };
-  }, [gameMode.active]);
+  }, [gameMode.active, isSeeking]);
 
   const handleCopy = async (item: ClipboardItem) => {
     await copyToClipboard(item.text);
@@ -134,10 +158,16 @@ export function App() {
         : 'var(--green)';
 
   return (
-    <div className="island-stage">
+    <div
+      className="island-stage"
+      onClick={() => {
+        if (expanded) setExpanded(false);
+      }}
+    >
       <div
         className={`island ${expanded ? 'expanded' : ''}`}
-        onClick={() => {
+        onClick={(e) => {
+          e.stopPropagation();
           if (!expanded) setExpanded(true);
         }}
       >
@@ -224,6 +254,44 @@ export function App() {
                         : '開啟 Spotify / YouTube 後自動偵測'}
                     </div>
                   </div>
+                </div>
+                <div className="seek-row">
+                  <span className="seek-time">
+                    {formatTime(isSeeking ? seekValue : media.position_secs)}
+                  </span>
+                  <input
+                    type="range"
+                    className="seek-slider"
+                    min={0}
+                    max={media.duration_secs > 0 ? Math.floor(media.duration_secs) : 100}
+                    value={
+                      media.duration_secs > 0
+                        ? Math.min(
+                            isSeeking ? seekValue : media.position_secs,
+                            media.duration_secs
+                          )
+                        : 0
+                    }
+                    disabled={!media.has_media || media.duration_secs <= 0}
+                    onMouseDown={() => setIsSeeking(true)}
+                    onTouchStart={() => setIsSeeking(true)}
+                    onChange={(e) => setSeekValue(Number(e.target.value))}
+                    onMouseUp={(e) => {
+                      const val = Number((e.target as HTMLInputElement).value);
+                      setIsSeeking(false);
+                      setMedia((prev) => ({ ...prev, position_secs: val }));
+                      void seekMedia(val);
+                    }}
+                    onTouchEnd={(e) => {
+                      const val = Number((e.target as HTMLInputElement).value);
+                      setIsSeeking(false);
+                      setMedia((prev) => ({ ...prev, position_secs: val }));
+                      void seekMedia(val);
+                    }}
+                  />
+                  <span className="seek-time end">
+                    {formatTime(media.duration_secs)}
+                  </span>
                 </div>
                 <div className="media-controls">
                   <button
