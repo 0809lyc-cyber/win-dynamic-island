@@ -108,23 +108,39 @@ export async function onClipboardUpdated(
   return listen<ClipboardItem>('clipboard-updated', (event) => callback(event.payload));
 }
 
+export const CURRENT_APP_VERSION = '0.2.1';
+
 export async function checkForAppUpdate(): Promise<{
-  status: 'up-to-date' | 'updated' | 'error';
+  status: 'up-to-date' | 'available' | 'error';
   message: string;
+  downloadUrl?: string;
 }> {
-  if (!isTauri()) {
-    return { status: 'up-to-date', message: '目前為預覽模式（非安裝版）' };
-  }
   try {
-    const { check } = await import('@tauri-apps/plugin-updater');
-    const { relaunch } = await import('@tauri-apps/plugin-process');
-    const update = await check();
-    if (!update) {
-      return { status: 'up-to-date', message: '目前已是最新版本' };
+    const res = await fetch(
+      'https://api.github.com/repos/0809lyc-cyber/win-dynamic-island/releases/latest',
+      { headers: { Accept: 'application/vnd.github+json' } }
+    );
+    if (!res.ok) {
+      throw new Error(`無法連線到 GitHub (${res.status})`);
     }
-    await update.downloadAndInstall();
-    await relaunch();
-    return { status: 'updated', message: `已更新至 v${update.version}` };
+    const data = (await res.json()) as {
+      tag_name?: string;
+      html_url?: string;
+      assets?: { name?: string; browser_download_url?: string }[];
+    };
+    const latestTag = (data.tag_name || '').replace(/^v/, '');
+    if (!latestTag || latestTag === CURRENT_APP_VERSION) {
+      return {
+        status: 'up-to-date',
+        message: `目前已是最新版本 (v${CURRENT_APP_VERSION})`,
+      };
+    }
+    const exeAsset = data.assets?.find((a) => a.name?.endsWith('.exe'));
+    return {
+      status: 'available',
+      message: `發現新版本 v${latestTag}`,
+      downloadUrl: exeAsset?.browser_download_url || data.html_url,
+    };
   } catch (err) {
     return {
       status: 'error',
