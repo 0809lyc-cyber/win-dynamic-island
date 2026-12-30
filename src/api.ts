@@ -18,6 +18,8 @@ export async function getMediaInfo(): Promise<MediaInfo> {
       title: 'Midnight City',
       artist: 'M83',
       is_playing: true,
+      position_secs: 64,
+      duration_secs: 243,
     };
   }
   return invoke<MediaInfo>('get_media_info');
@@ -26,6 +28,11 @@ export async function getMediaInfo(): Promise<MediaInfo> {
 export async function sendMediaControl(action: 'play_pause' | 'next' | 'prev'): Promise<boolean> {
   if (!isTauri()) return true;
   return invoke<boolean>('media_control', { action });
+}
+
+export async function seekMedia(positionSecs: number): Promise<boolean> {
+  if (!isTauri()) return true;
+  return invoke<boolean>('seek_media', { positionSecs });
 }
 
 export async function getClipboardHistory(): Promise<ClipboardItem[]> {
