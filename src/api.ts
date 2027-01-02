@@ -108,7 +108,7 @@ export async function onClipboardUpdated(
   return listen<ClipboardItem>('clipboard-updated', (event) => callback(event.payload));
 }
 
-export const CURRENT_APP_VERSION = '0.2.3';
+export const CURRENT_APP_VERSION = '0.2.4';
 
 export async function setIslandExpanded(expanded: boolean): Promise<void> {
   if (!isTauri()) return;
