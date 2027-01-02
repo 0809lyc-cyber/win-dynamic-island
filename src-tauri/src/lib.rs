@@ -301,17 +301,20 @@ fn send_media_key(_action: &str) -> bool {
 }
 
 fn position_window_top(app: &AppHandle, logical_width: f64, logical_height: f64) {
-    if let Some(window) = app.get_webview_window("main") {
-        let _ = window.set_size(LogicalSize::new(logical_width, logical_height));
-        if let Ok(Some(monitor)) = window.primary_monitor() {
-            let screen_size = monitor.size();
-            let scale = monitor.scale_factor();
-            let win_width_px = (logical_width * scale) as i32;
-            let x = (screen_size.width as i32 - win_width_px) / 2;
-            let y = 0;
-            let _ = window.set_position(PhysicalPosition::new(x.max(0), y));
+    let app_handle = app.clone();
+    let _ = app.run_on_main_thread(move || {
+        if let Some(window) = app_handle.get_webview_window("main") {
+            let _ = window.set_size(LogicalSize::new(logical_width, logical_height));
+            if let Ok(Some(monitor)) = window.primary_monitor() {
+                let screen_size = monitor.size();
+                let scale = monitor.scale_factor();
+                let win_width_px = (logical_width * scale) as i32;
+                let x = (screen_size.width as i32 - win_width_px) / 2;
+                let y = 0;
+                let _ = window.set_position(PhysicalPosition::new(x.max(0), y));
+            }
         }
-    }
+    });
 }
 
 fn center_window_top(app: &AppHandle) {
@@ -333,8 +336,17 @@ fn get_battery_info() -> BatteryInfo {
 }
 
 #[tauri::command]
-fn get_media_info() -> MediaInfo {
-    read_windows_media()
+async fn get_media_info() -> MediaInfo {
+    tauri::async_runtime::spawn_blocking(read_windows_media)
+        .await
+        .unwrap_or(MediaInfo {
+            has_media: false,
+            title: String::new(),
+            artist: String::new(),
+            is_playing: false,
+            position_secs: 0.0,
+            duration_secs: 0.0,
+        })
 }
 
 #[tauri::command]
@@ -343,8 +355,10 @@ fn media_control(action: String) -> bool {
 }
 
 #[tauri::command]
-fn seek_media(position_secs: f64) -> bool {
-    seek_windows_media(position_secs)
+async fn seek_media(position_secs: f64) -> bool {
+    tauri::async_runtime::spawn_blocking(move || seek_windows_media(position_secs))
+        .await
+        .unwrap_or(false)
 }
 
 #[tauri::command]
@@ -406,13 +420,16 @@ fn set_manual_game_mode(
 }
 
 fn apply_game_mode_visibility(app: &AppHandle, active: bool) {
-    if let Some(window) = app.get_webview_window("main") {
-        if active {
-            let _ = window.hide();
-        } else {
-            let _ = window.show();
+    let app_handle = app.clone();
+    let _ = app.run_on_main_thread(move || {
+        if let Some(window) = app_handle.get_webview_window("main") {
+            if active {
+                let _ = window.hide();
+            } else {
+                let _ = window.show();
+            }
         }
-    }
+    });
 }
 
 fn start_background_watchers(app: AppHandle) {
