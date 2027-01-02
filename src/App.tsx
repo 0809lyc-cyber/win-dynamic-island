@@ -79,6 +79,7 @@ export function App() {
   const [updateMsg, setUpdateMsg] = useState('');
   const [updateUrl, setUpdateUrl] = useState('');
   const inFlightMediaRef = useRef(false);
+  const lastExpandTimeRef = useRef(0);
 
   // Initial load + event listeners
   useEffect(() => {
@@ -123,9 +124,12 @@ export function App() {
     };
   }, []);
 
-  // Collapse when clicking outside the app window
+  // Collapse when clicking outside the app window (ignore brief blur during expand resize)
   useEffect(() => {
-    const handleBlur = () => setExpanded(false);
+    const handleBlur = () => {
+      if (Date.now() - lastExpandTimeRef.current < 250) return;
+      setExpanded(false);
+    };
     window.addEventListener('blur', handleBlur);
     return () => window.removeEventListener('blur', handleBlur);
   }, []);
@@ -133,6 +137,7 @@ export function App() {
   // Resize native window so collapsed pill never blocks clicks on Chrome tabs around it
   useEffect(() => {
     if (expanded) {
+      lastExpandTimeRef.current = Date.now();
       void setIslandExpanded(true);
       return;
     }
